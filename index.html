@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Marmor｜論文読解と単語帳</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/web/pdf_viewer.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light;--ink:#3b3a37;--sub:#6f6d67;--line:#8b8880;--face:#e6e5e1d9;
+--marble:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='900'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='.007' numOctaves='4' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .55 0 0 0 0 .55 0 0 0 0 .54 1 0 0 0 -.25'/></filter><filter id='v'><feTurbulence type='turbulence' baseFrequency='.004 .009' numOctaves='5' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .34 0 0 0 0 .34 0 0 0 0 .35 -6 0 0 0 .8'/></filter><rect width='100%' height='100%' filter='url(%23c)'/><rect width='100%' height='100%' filter='url(%23v)'/></svg>") #dddcd8}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100vh;display:grid;grid-template-columns:3fr 1fr;grid-template-rows:100%;background:var(--marble);color:var(--ink);font:15px/1.8 "Shippori Mincho",serif}
+main,aside{display:flex;flex-direction:column;min-height:0;min-width:0}
+aside{border-left:3px double var(--line);padding:12px 18px;background:#e9e8e455}
+header{padding:8px 20px;border-bottom:3px double var(--line)}
+button,.btn{font:inherit;color:inherit;background:var(--face);border:1px solid var(--line);padding:4px 16px;cursor:pointer}
+button:hover,.btn:hover,button:focus-visible{background:var(--ink);color:#eeede9}
+#pages{flex:1;overflow:auto;padding:20px}
+.page{position:relative;margin:0 auto 20px;background:#fff;border:1px solid var(--line)}.page canvas{display:block}
+nav{display:flex;gap:8px;justify-content:flex-end;border-bottom:1px solid var(--line);padding-bottom:10px}nav button{padding:6px 10px;line-height:0}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.3}
+#view{flex:1;overflow:auto;padding:12px 0}
+.w{margin:0;color:var(--sub);font-size:18px;overflow-wrap:anywhere}
+.big{display:block;width:100%;text-align:left;font-size:30px;line-height:1.5;background:none;border:0;border-bottom:1px solid var(--line);padding:4px 0}
+.en{padding-left:18px}.sent{border-top:3px double var(--line);margin-top:28px;padding-top:8px;font-size:13px}mark{background:#b9b6ab}a{color:inherit;font-size:13px}
+.list{list-style:none;padding:0;max-width:760px;margin:auto}.list li{display:flex;gap:12px;align-items:baseline;border-bottom:1px solid var(--line);padding:6px 0;background:#e9e8e499}.list span{flex:1;text-align:right}
+#over{position:fixed;inset:0;z-index:20;overflow:auto;padding:30px 5vw 90px;background:var(--marble);text-align:center}
+.back{position:fixed;right:22px;bottom:22px;z-index:30}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:760px;margin:auto}
+.grid button{height:72px;padding:2px;line-height:1.2}.grid b{display:block;font-size:24px;min-height:29px}
+.menu{display:flex;justify-content:center;gap:4vw;margin-top:18vh}.menu button{width:190px;padding:18px;font-size:22px}.menu svg{width:120px;display:block;margin:0 auto 10px;fill:currentColor}
+.card{max-width:640px;margin:16vh auto;padding:40px;background:var(--face);border:3px double var(--line);font-size:28px}.card button{margin:20px 8px 0;font-size:20px}
+input[type=password]{width:100%;padding:6px}
+</style></head><body>
+<main><header><label class="btn">論文PDFを開く<input id="file" type="file" accept="application/pdf" hidden></label> <span id="name"></span></header><div id="pages"><p>PDFを開き、単語はクリック、フレーズはドラッグで選んでください。</p></div></main>
+<aside><nav>
+<button data-a="list" title="単語リスト" aria-label="単語リスト"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 14h7M9 17h5"/></svg></button>
+<button data-a="cal" title="カレンダー" aria-label="カレンダー"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4"/></svg></button>
+<button data-a="pen" title="単語練習" aria-label="単語練習"><svg class="i" viewBox="0 0 24 24"><path d="M12 22 7 12l2-6h6l2 6zM12 22v-8M9 6V3h6v3"/><circle cx="12" cy="13" r="1.2"/></svg></button>
+</nav><div id="view" aria-live="polite"></div><div><button data-a="cfg">設定・バックアップ</button></div></aside>
+<div id="over" hidden></div>
+<script src="dict.js"></script><script src="syn.js"></script>
+<script type="module">
+import * as pdfjs from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
+pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+const $=s=>document.querySelector(s), view=$('#view'), over=$('#over'), pages=$('#pages');
+const h=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const uniq=a=>[...new Set(a)], own=(o,k)=>Object.hasOwn(o,k)?o[k]:undefined;
+let db={items:[],ov:{}},canSave=true,cur=null,Q;
+try{Object.assign(db,JSON.parse(localStorage.getItem('marmor')||'{}'))}catch{canSave=false}
+const save=()=>{if(canSave)try{localStorage.setItem('marmor',JSON.stringify(db))}catch{alert('保存できませんでした。空き容量を確認してください。')}};
+const day=(n=0)=>{const d=new Date();d.setDate(d.getDate()-n);return d.toLocaleDateString('sv')};
+const find=w=>db.items.find(i=>i.w.toLowerCase()===w.toLowerCase());
+
+/* 論文向けの追加候補 */
+const G={significant:'有意な,大きな',robust:'頑健な',yield:'もたらす,収量',address:'取り組む,対処する',novel:'新規の,新しい',conduct:'実施する',estimate:'推定する,推定値',observe:'観察する,認める',subject:'被験者,対象',control:'対照,制御する',sample:'標本,試料',variable:'変数',associate:'関連する',demonstrate:'実証する,示す',suggest:'示唆する',approach:'手法',framework:'枠組み',performance:'性能',limitation:'限界',implication:'示唆,含意',power:'検出力',regression:'回帰',outcome:'転帰,結果',baseline:'ベースライン,基準',evaluate:'評価する',bias:'偏り,バイアス'};
+function lemma(w){const l=w.toLowerCase().replace(/[’']s$/,'');
+ if(/^(species|series|news|means|data|this|thus|its|was|has|does|need|feed|seed|speed)$/.test(l)||(own(EJ,l)&&!/(ed|s)$/.test(l)))return l;
+ for(const[r,t]of[[/ies$/,'y'],[/ied$/,'y'],[/ed$/,'e'],[/ed$/,''],[/(\w)\1ed$/,'$1'],[/([^siu])s$/,'$1'],[/es$/,''],[/ing$/,''],[/ing$/,'e'],[/(\w)\1ing$/,'$1']]){const b=l.replace(r,t);if(b!==l&&b.length>2&&own(EJ,b))return b}
+ return l}
+const clean=s=>s.replace(/【.*?】|《.*?》|〈.*?〉|〔.*?〕|\(.*?\)|（.*?）|\[.*?\]|[『』]|…[をにがのとへで]?/g,'').trim();
+const senses=m=>uniq([...[...m.matchAll(/『(.+?)』/g)].flatMap(x=>x[1].split(/[,、]/)),...clean(m).split(/[\/;,、]/)].map(clean).filter(s=>/[ぁ-んァ-ヶ一-龠]/.test(s)));
+const stem=c=>c.replace(/(する|した|な|の|に|い|る)$/,'');
+const pick=(cs,t)=>cs.filter(c=>stem(c).length>1&&t.includes(stem(c))).sort((a,b)=>stem(b).length-stem(a).length)[0];
+
+/* Chrome内蔵の翻訳・AI（初回はクリック操作中に準備を始める必要がある） */
+let trP,lmP;
+const tr=()=>'Translator'in self?(trP||=Translator.create({sourceLanguage:'en',targetLanguage:'ja'}).catch(()=>{trP=null})):null;
+const L={expectedInputs:[{type:'text',languages:['en']}],expectedOutputs:[{type:'text',languages:['en']}]};
+const lm=()=>'LanguageModel'in self?(lmP||=LanguageModel.create(L).catch(()=>{lmP=null})):null;
+async function ja(t){try{const x=await tr();return x?await x.translate(t):''}catch{return''}}
+async function para(t,s){try{const b=await lm();if(!b)return[];const x=await b.clone();const r=await x.prompt(`Give two short English paraphrases of "${t}" as used in: "${s}". Output only the two, separated by "|".`);x.destroy();return r.split('|').map(v=>v.trim()).filter(Boolean).slice(0,2)}catch{return[]}}
+async function gemini(t,s){const k=localStorage.getItem('gkey');if(!k)return;
+ try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{parts:[{text:`For "${t}" in the sentence "${s}", reply as JSON {"ja":"concise Japanese meaning in this context","en":["up to 2 short English paraphrases"]}`}]}],generationConfig:{responseMimeType:'application/json'}})});
+ const o=JSON.parse((await r.json()).candidates[0].content.parts[0].text);return o.ja&&Array.isArray(o.en)?o:null}catch{return null}}
+
+async function lookup(text,sentence){
+ tr();lm();
+ const word=!/\s/.test(text),key=word?lemma(text):text;
+ const cs=word?uniq([...senses(own(EJ,key)||''),...(own(G,key)?.split(',')||[])]):[];
+ const fresh=!find(key);
+ const c=cur={key,cs,m:own(db.ov,key)||cs[0]||'',en:word?own(SYN,key)||[]:[],sent:'',busy:true};
+ const add=()=>{if(!fresh||!c.m)return;const i=find(key);if(i)i.m=c.m;else db.items.push({w:key,m:c.m,d:day()});save()};
+ add();show();
+ const[sj,g]=await Promise.all([ja(sentence),gemini(text,sentence)]);
+ c.sent=sj;
+ if(g){c.m=g.ja;c.en=g.en}
+ else if(word&&cs.length)c.m=pick(cs,sj)||c.m;
+ else c.m=await ja(text);
+ c.busy=false;add();if(c===cur)show();
+ if(!g){const en=await para(text,sentence);if(en.length&&c===cur){c.en=en;show()}}
+}
+function show(){
+ const c=cur;if(!c){view.innerHTML='<p>選んだ語句の訳がここに出ます。</p>';return}
+ let s=h(c.sent);if(c.m&&stem(c.m).length>1)s=s.replace(h(stem(c.m)),'<mark>$&</mark>');
+ view.innerHTML=`<p class="w">${h(c.key)}</p><button class="big" data-a="alt" title="別の訳を選ぶ">${h(c.m||(c.busy?'翻訳中…':'訳せませんでした'))}</button><div id="alt" hidden>${c.cs.map(v=>`<button data-a="choose" data-v="${h(v)}">${h(v)}</button>`).join('')||'別の候補はありません'}</div>
+ <ul class="en">${c.en.map(e=>`<li lang="en">${h(e)}</li>`).join('')}</ul>${find(c.key)?`<button data-a="drop" data-v="${h(c.key)}">× リストから外す</button>`:''}
+ ${'Translator'in self?'':'<p>文の翻訳には、PC版の新しいChromeで開いてください。</p>'}
+ <div class="sent">${s||(c.busy?'一文を翻訳中…（初回は準備に時間がかかります）':'')}<br><a target="_blank" rel="noopener" data-d>DeepLで開く</a></div>`;
+ view.querySelector('[data-d]').href='https://www.deepl.com/translator#en/ja/'+encodeURIComponent((c.raw||'').replace(/\//g,'\\/'));
+}
+
+/* PDF */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);e.target.draw()}}),{root:pages,rootMargin:'600px'});
+$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{const pdf=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise;pages.innerHTML='';io.disconnect();$('#name').textContent=f.name;const W=pages.clientWidth-48;
+ for(let n=1;n<=pdf.numPages;n++){const p=await pdf.getPage(n),vp=p.getViewport({scale:W/p.getViewport({scale:1}).width}),d=document.createElement('div');
+  d.className='page';d.style.cssText=`width:${vp.width}px;height:${vp.height}px;--scale-factor:${vp.scale}`;pages.append(d);
+  d.draw=async()=>{const cv=document.createElement('canvas'),r=devicePixelRatio,t=document.createElement('div');cv.width=vp.width*r;cv.height=vp.height*r;cv.style.width=vp.width+'px';t.className='textLayer';d.append(cv,t);
+   await p.render({canvasContext:cv.getContext('2d'),viewport:vp,transform:[r,0,0,r,0,0]}).promise;
+   await new pdfjs.TextLayer({textContentSource:await p.getTextContent(),container:t,viewport:vp}).render()};
+  io.observe(d)}
+ }catch{alert('PDFを開けませんでした。ファイルを確認してください。')}};
+pages.addEventListener('mouseup',e=>{
+ let t=getSelection().toString().replace(/-\n/g,'').replace(/\s+/g,' ').trim();
+ const r=t?getSelection().getRangeAt(0):e.target.closest('.textLayer span')&&document.caretRangeFromPoint(e.clientX,e.clientY);
+ const node=r?.startContainer,layer=(node?.nodeType===3?node.parentElement:node)?.closest('.textLayer');if(!layer)return;
+ let s='',pos=0,x;const w=document.createTreeWalker(layer);
+ while(x=w.nextNode()){if(x===node)pos=s.length+r.startOffset;if(x.nodeType===3)s+=x.data;else if(x.nodeName==='BR')s=s.endsWith('-')?s.slice(0,-1):s+' '}
+ if(!t){const re=/[A-Za-zÀ-ɏ’'-]/;let a=pos,b=pos;while(a&&re.test(s[a-1]))a--;while(b<s.length&&re.test(s[b]))b++;t=s.slice(a,b)}
+ t=t.replace(/^[^A-Za-z0-9(]+|[^A-Za-z0-9)]+$/g,'');if(!/[A-Za-z]{2}/.test(t)||t.length>300)return;
+ const before=[...s.slice(0,pos).matchAll(/[.!?]\s+(?=[A-Z])/g)].pop(),after=s.slice(pos).match(/[.!?](\s+(?=[A-Z])|\s*$)/);
+ const sentence=s.slice(Math.max(before?before.index+before[0].length:0,pos-300),after?pos+after.index+1:pos+300).trim();
+ lookup(t,sentence);cur.raw=sentence;show()});
+
+/* リスト・カレンダー・練習 */
+const list=a=>a.length?`<ul class="list">${a.map(i=>`<li><b lang="en">${h(i.w)}</b><span>${h(i.m)}</span><button data-a="drop" data-v="${h(i.w)}" aria-label="外す">×</button></li>`).join('')}</ul>`:'<p>まだ単語がありません。</p>';
+const back=(a='close')=>`<button class="back" data-a="${a}">戻る</button>`;
+const full=x=>{over.hidden=false;over.innerHTML=x;over.scrollTop=0};
+const set=v=>v==='past'?db.items.filter(i=>i.d>=day(6)):db.items.filter(i=>i.d===day());
+let shownDay=null,listing=false;
+const bust=(deg,front)=>`<svg viewBox="0 0 120 130" aria-hidden="true"><g transform="rotate(${deg} 60 80)">${front?'<ellipse cx="60" cy="48" rx="24" ry="33"/><path d="M50 74h20v20H50z"/>':'<path d="M60 14C40 14 30 28 32 44L23 60l8 3-1 6 4 2-2 5q2 8 18 6l2 12 22-2-2-16q14-10 14-32c0-18-10-30-26-30z"/>'}</g><path d="M18 114q6-24 34-24h18q28 2 32 24zM26 118h68v8H26z"/></svg>`;
+function card(){const{q,n,ok,flip}=Q;
+ if(n===q.length)return full(`<div class="card">${q.length?`正答率 ${Math.round(ok/q.length*100)}%`:'この範囲には単語がありません。'}</div>${back('pen')}`);
+ full(`<p>${n+1} / ${q.length}</p><div class="card"><div lang="en">${h(q[n].w)}</div>${flip?`<p>${h(q[n].m)}</p><button data-a="mark" data-v="1" aria-label="分かった">○</button><button data-a="mark" data-v="0" aria-label="分からない">✕</button>`:'<button data-a="flip">意味を見る</button>'}</div>${back('pen')}`)}
+const A={
+ alt:()=>$('#alt').hidden^=1,
+ choose:v=>{cur.m=db.ov[cur.key]=v;const i=find(cur.key);if(i)i.m=v;save();show()},
+ drop:v=>{db.items=db.items.filter(i=>i.w!==v);save();if(!over.hidden)A.day(shownDay);else listing?A.list():show()},
+ list:()=>{listing=true;view.innerHTML=`<h2>単語リスト</h2>${list([...db.items].reverse())}<button class="back" data-a="home">戻る</button>`},
+ home:()=>{listing=false;show()},
+ close:()=>{over.hidden=true;listing?A.list():show()},
+ cal:()=>{const now=new Date(),first=new Date(db.items.map(i=>i.d).sort()[0]||day()),count={};db.items.forEach(i=>count[i.d]=(count[i.d]||0)+1);
+  let d=new Date(Math.min(first,new Date(now.getFullYear(),now.getMonth()-12,1))),x='';d.setDate(1);
+  const end=new Date(now.getFullYear(),now.getMonth()+3,1);
+  for(;d<end;d.setMonth(d.getMonth()+1)){const y=d.getFullYear(),m=d.getMonth();
+   x+=`<section id="m${y}-${m}"><h2>${y}年${m+1}月</h2><div class="grid">${[...'日月火水木金土'].map(v=>`<span>${v}</span>`).join('')}${'<span></span>'.repeat(new Date(y,m,1).getDay())}`;
+   for(let k=1;k<=new Date(y,m+1,0).getDate();k++){const id=new Date(y,m,k).toLocaleDateString('sv');x+=`<button data-a="day" data-v="${id}">${k}<b>${count[id]||''}</b></button>`}
+   x+='</div></section>'}
+  full(x+back());$(`#m${now.getFullYear()}-${now.getMonth()}`).scrollIntoView()},
+ day:v=>{shownDay=v;full(`<h2>${v}</h2>${list(db.items.filter(i=>i.d===v))}${back('cal')}`)},
+ pen:()=>full(`<p style="font-size:22px">今日 ${set().length} 語　／　過去7日間 ${set('past').length} 語</p><div class="menu"><button data-a="quiz" data-v="past">${bust(-18)}過去</button><button data-a="quiz" data-v="today">${bust(0,1)}今日</button><button data-a="soon">${bust(18)}未来</button></div><p id="soon" hidden>「未来」（フランス語との接続）は準備中です。</p>${back()}`),
+ soon:()=>$('#soon').hidden=false,
+ quiz:v=>{Q={q:set(v).map(i=>[Math.random(),i]).sort((a,b)=>a[0]-b[0]).map(p=>p[1]),n:0,ok:0};card()},
+ flip:()=>{Q.flip=true;card()},
+ mark:v=>{Q.ok+=+v;Q.n++;Q.flip=false;card()},
+ cfg:()=>{listing=false;view.innerHTML=`<h2>設定</h2><p>Gemini APIキー（任意）<br><input type="password" id="key" autocomplete="off"></p><button data-a="setkey">キーを保存</button><p>無料枠では、送った文がGoogleの製品改善に使われることがあります。共有PCでは入力しないでください。</p><p><button data-a="export">バックアップを書き出す</button></p><label class="btn">読み込む<input type="file" id="imp" accept=".json" hidden></label><button class="back" data-a="home">戻る</button>`;
+  $('#key').value=localStorage.getItem('gkey')||'';
+  $('#imp').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());for(const i of o.items)if(typeof i.w==='string'&&typeof i.m==='string'&&/^\d{4}-\d\d-\d\d$/.test(i.d)&&!find(i.w))db.items.push({w:i.w,m:i.m,d:i.d});Object.assign(db.ov,o.ov);save();alert('読み込みました。')}catch{alert('このファイルは読み込めませんでした。')}}},
+ setkey:()=>{localStorage.setItem('gkey',$('#key').value.trim());A.home()},
+ export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)]));a.download='marmor-backup.json';a.click()}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.v)});
+show();
+</script></body></html>
